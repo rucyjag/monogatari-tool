@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>物語シリーズ 攻略・期待値ツール</title>
+    <style>
+        /* === ベース設定 === */
+        :root {
+            --primary-color: #c9171e; /* ヒロインレッド */
+            --accent-color: #8e44ad;  /* 怪異パープル */
+            --bg-color: #1a1a1a;
+            --text-color: #333;
+            --card-bg: #ffffff;
+            --shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 50% 50%, #2c2c2c 0%, #1a1a1a 100%);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px 15px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            width: 100%;
+            max-width: 450px;
+            padding: 25px 20px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            border-top: 5px solid var(--primary-color);
+        }
+
+        /* === ヘッダー === */
+        .header-title {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+            letter-spacing: -0.05em;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+        }
+        .sub-title {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 25px;
+            display: block;
+            font-weight: 500;
+        }
+
+        /* === 入力フォーム === */
+        .input-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        
+        label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #444;
+        }
+        
+        .badge {
+            background: var(--primary-color);
+            color: #fff;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 8px;
+            font-weight: normal;
+        }
+
+        /* ドロップダウンと入力欄の共通スタイル */
+        select, input[type="number"], input[type="password"] {
+            width: 100%;
+            padding: 14px;
+            font-size: 1.1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            box-sizing: border-box;
+            outline: none;
+            background-color: #f9f9f9;
+            transition: all 0.3s ease;
+            appearance: none;
+            -webkit-appearance: none;
+            color: #333;
+            font-weight: 600;
+        }
+
+        /* Selectに矢印アイコンを追加 */
+        .select-wrapper {
+            position: relative;
+        }
+        .select-wrapper::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: 15px;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 8px solid #666;
+            pointer-events: none;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--primary-color);
+            background-color: #fff;
+            box-shadow: 0 0 0 4px rgba(201, 23, 30, 0.1);
+        }
+
+        /* === 予算スイッチ === */
+        .budget-toggle {
+            background: #f0f2f5;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: background 0.2s;
+            user-select: none;
+        }
+        .budget-toggle span {
+            font-weight: 700;
+            color: #555;
+            display: flex;
+            align-items: center;
+        }
+        
+        /* カスタムスイッチ */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        .switch input { display: none; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary-color); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        #budget-input-area {
+            display: none;
+            background: #fff5f5;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #ffcccc;
+            margin-bottom: 20px;
+            animation: slideDown 0.3s ease-out;
+        }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* === 判定ボタン === */
+        .calc-btn {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #c9171e 0%, #ff5e62 100%);
+            color: white;
+            font-size: 1.2rem;
+            font-weight: 800;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(201, 23, 30, 0.4);
+            transition: transform 0.1s;
+            margin-top: 10px;
+            letter-spacing: 0.05em;
+        }
+        .calc-btn:active { transform: scale(0.97); }
+
+        /* === 結果表示エリア === */
+        #result-area {
+            display: none;
+            margin-top: 35px;
+            border-top: 1px solid #eee;
+            padding-top: 25px;
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .result-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid #f0f0f0;
+        }
+
+        /* シンボル */
+        .symbol {
+            font-size: 5rem;
+            line-height: 1;
+            margin-bottom: 10px;
+            display: block;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));
+        }
+        .symbol-double-circle { color: #ff0000; }
+        .symbol-circle { color: #ff8c00; }
+        .symbol-triangle { color: #ffd700; }
+        .symbol-cross { color: #7f8c8d; }
+        .symbol-danger { color: #8e44ad; }
+
+        .result-message { font-weight: 800; font-size: 1.4rem; margin-bottom: 5px; color: #222; }
+        .result-detail { font-size: 0.95rem; color: #666; line-height: 1.6; }
+
+        /* 実践値BOX */
+        .win-rate-box {
+            background: linear-gradient(to right, #fff5f5, #fff);
+            border-left: 5px solid var(--primary-color);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: left;
+            margin-bottom: 15px;
+        }
+        .win-rate-title { font-size: 0.75rem; color: #888; font-weight: bold; display: block; }
+        .win-rate-value { font-size: 1.8rem; font-weight: 800; color: var(--primary-color); }
+        .win-rate-sub { font-size: 0.8rem; color: #aaa; margin-left: 5px; }
+
+        /* コスト表示（青・緑・赤） */
+        .cost-badge {
+            display: block;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            text-align: left;
+            font-weight: 500;
+        }
+        /* デフォルト（赤） */
+        .cost-red { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+        .cost-blue { background: #e3f2fd; color: #1565c0; border: 1px solid #bbdefb; }
+        .cost-green { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        
+        /* 予算不足（グレー） */
+        .cost-gray { background: #e0e0e0; color: #555; border: 1px solid #999; }
+
+        .cost-title { display: block; font-weight: bold; font-size: 0.8rem; margin-bottom: 2px; opacity: 0.8; }
+        .cost-value { font-weight: bold; font-size: 1.1rem; }
+
+        /* ヤメどきBOX */
+        .quit-box {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: left;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-top: 20px;
+            box-shadow: 0 4px 10px rgba(44, 62, 80, 0.3);
+        }
+        .quit-header {
+            color: #f1c40f;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 5px;
+        }
+
+        /* 免責事項 */
+        .footer-note {
+            margin-top: 40px;
+            font-size: 0.7rem;
+            color: #999;
+            background: #f8f8f8;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: left;
+            line-height: 1.5;
+        }
+
+        /* === ログイン画面 === */
+        #login-screen { display: flex; flex-direction: column; justify-content: center; min-height: 300px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="container">
+        <h2 style="color:var(--primary-color);">🔒 購入者限定エリア</h2>
+        <p style="font-size:0.9rem; margin-bottom:25px; color:#666;">note記事内のパスワードを入力してください</p>
+        <div class="input-group">
+            <input type="password" id="password-input" placeholder="Password" style="text-align:center; letter-spacing:0.2em;">
+        </div>
+        <button class="calc-btn" onclick="checkPassword()">ロック解除</button>
+    </div>
+
+    <div id="app-screen" class="container" style="display:none;">
+        <div class="header-title">L物語シリーズ<br>攻略・期待値ツール</div>
+        <span class="sub-title">リセ短縮・解呪連・実践値 完全対応</span>
+
+        <div class="input-group">
+            <label>① ホールの交換率</label>
+            <div class="select-wrapper">
+                <select id="exchange-rate">
+                    <option value="equal">等価 (持ちメダル遊技)</option>
+                    <option value="cash56">5.6枚交換 (現金投資)</option>
+                    <option value="cash50">5.0枚交換 (現金投資)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>② 状況（リセ/据え）</label>
+            <div class="select-wrapper">
+                <select id="status">
+                    <option value="normal">AT後・通常 (据え置き)</option>
+                    <option value="reset">朝イチ・リセット (短縮)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>③ 示唆・違和感 <span class="badge">重要</span></label>
+            <div class="select-wrapper">
+                <select id="stage-signal">
+                    <option value="none">特になし</option>
+                    <option value="stock">【激熱】変則停止 (CZストック)</option>
+                    <option value="loop">【激熱】変則始動 (解呪連)</option>
+                    <option value="high">夜ステージ / 学習塾</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label for="games">④ 現在のゲーム数 (G)</label>
+            <input type="number" id="games" placeholder="例：400">
+        </div>
+
+        <label class="budget-toggle">
+            <span>💰 予算を考慮する</span>
+            <label class="switch">
+                <input type="checkbox" id="budget-check" onchange="toggleBudget()">
+                <span class="slider"></span>
+            </label>
+        </label>
+
+        <div id="budget-input-area">
+            <label for="budget" style="font-size:0.9rem;">手持ちの軍資金 (円)</label>
+            <input type="number" id="budget" placeholder="例：10000">
+        </div>
+
+        <button class="calc-btn" onclick="calculate()">判定する</button>
+
+        <div id="result-area">
+            
+            <span id="res-symbol" class="symbol"></span>
+            <div id="res-msg" class="result-message"></div>
+            <div id="res-detail" class="result-detail" style="margin-bottom:20px;"></div>
+
+            <div class="win-rate-box">
+                <span class="win-rate-title">このゾーンの実践上当選率</span>
+                <span id="win-rate-val" class="win-rate-value">--.--%</span>
+            </div>
+
+            <div id="cost-display" class="cost-badge cost-red"></div>
+            <div id="cz-cost-display" class="cost-badge cost-green" style="display:none;"></div>
+            <div id="target-cost-display" class="cost-badge cost-blue" style="display:none;"></div>
+
+            <div class="quit-box">
+                <div class="quit-header">⚠️ ヤメどき・攻略メモ</div>
+                <div id="quit-text"></div>
+            </div>
+
+            <div class="footer-note">
+                <strong>【免責事項】</strong><br>
+                本ツールは参考サイト(ちょんぼりすた様等)および実践値データを元に作成したシミュレーションです。実際の勝率や利益を保証するものではありません。<br>
+                投資判断は自己責任で行ってください。
+            </div>
+        </div>
+        
+        <div style="margin-top:20px; color:#ccc; font-size:0.8rem;">
+            © 2026 Slot Analysis Tool
+        </div>
+    </div>
+
+    <script>
+        const CORRECT_PASS = "g638psda";
+
+        // エンターキーでログイン
+        document.getElementById("password-input").addEventListener("keypress", function(event) {
+            if (event.key === "Enter") checkPassword();
+        });
+
+        function checkPassword() {
+            const inputPass = document.getElementById('password-input').value;
+            if (inputPass === CORRECT_PASS) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('app-screen').style.display = 'block';
+                // 画面トップへスクロール
+                window.scrollTo(0, 0);
+            } else {
+                alert("パスワードが違います");
+            }
+        }
+
+        function toggleBudget() {
+            const checkBox = document.getElementById('budget-check');
+            const inputArea = document.getElementById('budget-input-area');
+            if (checkBox.checked) {
+                inputArea.style.display = 'block';
+            } else {
+                inputArea.style.display = 'none';
+            }
+        }
+
+        // 実践値データ
+        function getZoneWinRate(g) {
+            if (g <= 25) return "4.51%";
+            if (g <= 75) return "20.72%";
+            if (g <= 125) return "17.44%";
+            if (g <= 175) return "23.11%";
+            if (g <= 225) return "16.40%";
+            if (g <= 275) return "18.21%";
+            if (g <= 325) return "15.53%";
+            if (g <= 375) return "27.04%";
+            if (g <= 425) return "14.53%";
+            if (g <= 475) return "14.35%";
+            if (g <= 525) return "14.12%";
+            if (g <= 575) return "13.47%";
+            if (g <= 625) return "15.07%";
+            if (g <= 675) return "14.43%";
+            if (g <= 725) return "12.98%";
+            if (g <= 775) return "14.73%";
+            if (g <= 825) return "12.50%";
+            if (g <= 875) return "12.99%";
+            if (g <= 925) return "14.33%";
+            if (g <= 975) return "11.15%";
+            return "100%";
+        }
+
+        function calculate() {
+            const games = parseInt(document.getElementById('games').value);
+            const status = document.getElementById('status').value; 
+            const stageSignal = document.getElementById('stage-signal').value;
+            const exchange = document.getElementById('exchange-rate').value;
+            const useBudget = document.getElementById('budget-check').checked;
+            const budget = parseInt(document.getElementById('budget').value);
+            
+            const resArea = document.getElementById('result-area');
+            const sym = document.getElementById('res-symbol');
+            const msg = document.getElementById('res-msg');
+            const det = document.getElementById('res-detail');
+            const winRateVal = document.getElementById('win-rate-val');
+            const costDisp = document.getElementById('cost-display');
+            const czCostDisp = document.getElementById('cz-cost-display');
+            const targetCostDisp = document.getElementById('target-cost-display');
+            const quitText = document.getElementById('quit-text');
+
+            if (isNaN(games)) {
+                alert("ゲーム数を入力してください");
+                return;
+            }
+
+            // 実践値表示
+            winRateVal.innerText = getZoneWinRate(games);
+
+            // 天井設定
+            let CEILING = (status === 'reset') ? 600 : 1000;
+            const COIN_BASE = 31.1; 
+            
+            // 天井到達コスト
+            let gamesToCeiling = CEILING - games;
+            if (gamesToCeiling < 0) gamesToCeiling = 0;
+            const moneyNeeded = Math.ceil(gamesToCeiling / COIN_BASE) * 1000;
+
+            let symbolType = "";
+            let messageText = "";
+            let detailText = "";
+            let quitAdvice = "";
+            
+            let costText = `<span class="cost-title">天井(${CEILING}G)到達の推定投資額</span><span class="cost-value">約 ${moneyNeeded.toLocaleString()}円</span>`;
+            if(exchange !== 'equal') costText += `<br><span style="font-size:0.75rem;">※非等価・46スロは多めに見てください</span>`;
+
+            // ボーダー設定
+            let borderZoneStart, borderZoneEnd;
+            let borderCeilingGO, borderCeilingGod;
+
+            if (status === "reset") {
+                borderZoneStart = 150; borderZoneEnd = 250;
+                if (exchange === "equal") { borderCeilingGO = 220; borderCeilingGod = 400; }
+                else if (exchange === "cash56") { borderCeilingGO = 300; borderCeilingGod = 450; }
+                else { borderCeilingGO = 350; borderCeilingGod = 500; }
+            } else {
+                borderZoneStart = 180; borderZoneEnd = 250; 
+                if (exchange === "equal") { borderCeilingGO = 650; borderCeilingGod = 800; }
+                else if (exchange === "cash56") { borderCeilingGO = 700; borderCeilingGod = 850; }
+                else { borderCeilingGO = 750; borderCeilingGod = 900; }
+            }
+
+            // CZチャンス (100/200/300)
+            let czTarget = null;
+            if (games < 100) czTarget = 100;
+            else if (games < 200) czTarget = 200;
+            else if (games < 300) czTarget = 300;
+
+            if (czTarget !== null) {
+                let costToCz = Math.ceil((czTarget - games) / COIN_BASE) * 1000;
+                czCostDisp.style.display = "block";
+                czCostDisp.innerHTML = `<span class="cost-title" style="color:#2e7d32;">CZチャンス（${czTarget}G）まで</span><span class="cost-value">約 ${costToCz.toLocaleString()}円</span>`;
+            } else {
+                czCostDisp.style.display = "none";
+            }
+
+            // 判定ロジック
+            let showTargetCost = false;
+            let targetCostText = "";
+            let distToTarget = 0;
+
+            if (stageSignal === "stock") {
+                symbolType = "◎"; 
+                messageText = "CZストック濃厚！"; 
+                detailText = "「変則停止」発生時はやめ厳禁。<br>CZ放出まで続行してください。";
+            } else if (stageSignal === "loop") {
+                symbolType = "◎"; 
+                messageText = "解呪連モード濃厚"; 
+                detailText = "リール変則始動は解呪連示唆。<br>転落するまで打ち切り推奨！";
+            } else if (games >= CEILING) {
+                 symbolType = "◎"; messageText = "天井到達！"; detailText = "当選濃厚です。";
+            } else if (stageSignal === "high") {
+                symbolType = "〇"; 
+                messageText = "様子見推奨"; 
+                detailText = "前兆示唆(夜ステージ等)あり。<br>転落まで確認してください。";
+            } else {
+                if (games < borderZoneStart) {
+                    symbolType = "✖"; messageText = "打つ価値なし"; detailText = "期待値はありません。待機推奨。";
+                    
+                    distToTarget = borderZoneStart - games;
+                    let moneyToTarget = Math.ceil(distToTarget / COIN_BASE) * 1000;
+                    showTargetCost = true;
+                    targetCostText = `<span class="cost-title" style="color:#1565c0;">狙い目（${borderZoneStart}G〜）まで</span><span class="cost-value">約 ${moneyToTarget.toLocaleString()}円</span>`;
+
+                } else if (games >= borderZoneStart && games <= borderZoneEnd) {
+                    symbolType = "△"; messageText = "200Gゾーン狙い"; detailText = "200Gゾーン消化まで。<br>抜けたらヤメでOK。";
+                } else if (games > borderZoneEnd && games < borderCeilingGO) {
+                    // 300Gゾーン強化
+                    if (games >= 280 && games < 335) {
+                         symbolType = "〇"; 
+                         messageText = "300Gゾーン狙い"; 
+                         detailText = "300GはCZ期待度が最も高いゾーン。<br>前兆確認まで打ちましょう。";
+                    } else {
+                        symbolType = "✖"; messageText = "様子見推奨"; detailText = `天井狙い(${borderCeilingGO}G〜)まで早いです。`;
+                        
+                        distToTarget = borderCeilingGO - games;
+                        let moneyToTarget = Math.ceil(distToTarget / COIN_BASE) * 1000;
+                        showTargetCost = true;
+                        targetCostText = `<span class="cost-title" style="color:#1565c0;">天井狙いボーダー（${borderCeilingGO}G）まで</span><span class="cost-value">約 ${moneyToTarget.toLocaleString()}円</span>`;
+                    }
+                } else if (games >= borderCeilingGO && games < borderCeilingGod) {
+                    symbolType = "〇"; messageText = "天井狙い (GO)"; detailText = `期待値プラス圏内です。<br>天井(${CEILING}G)までGO！`;
+                } else {
+                    symbolType = "◎"; messageText = "超お宝台"; detailText = "迷わず確保！全ツッパです。";
+                }
+            }
+
+            // ヤメどき
+            quitAdvice = "<b>基本：</b>AT終了後、即ヤメ。<br>";
+            quitAdvice += "<b>ボイス判別：</b>サブ液晶タッチでキャラボイスを確認。<br>";
+            quitAdvice += "<b>注意：</b>「怪異」文字頻出や「移動中」ステージは前兆示唆。";
+            
+            // 予算判定のリセット処理（最重要）
+            costDisp.className = "cost-badge cost-red"; // デフォルトに戻す
+            costDisp.style.background = "";
+            costDisp.style.color = "";
+            costDisp.style.border = "";
+
+            if (useBudget) {
+                if (isNaN(budget)) {
+                    alert("予算金額を入力してください");
+                    return;
+                }
+                if ((symbolType === "〇" || symbolType === "◎") && budget < moneyNeeded) {
+                    symbolType = "💀"; 
+                    sym.className = "symbol symbol-danger"; 
+                    messageText = "予算不足！危険";
+                    detailText = `天井まで約<b>${(moneyNeeded - budget).toLocaleString()}円</b>不足。<br>資金切れリスク大。スルー推奨。`;
+                    
+                    // 予算不足時のスタイル上書き
+                    costDisp.className = "cost-badge cost-gray";
+                }
+            }
+
+            // 記号適用
+            if (symbolType !== "💀") {
+                 if (symbolType === "◎") sym.className = "symbol symbol-double-circle";
+                 else if (symbolType === "〇") sym.className = "symbol symbol-circle";
+                 else if (symbolType === "△") sym.className = "symbol symbol-triangle";
+                 else sym.className = "symbol symbol-cross";
+            }
+
+            resArea.style.display = "block";
+            sym.innerText = symbolType;
+            msg.innerHTML = messageText;
+            det.innerHTML = detailText;
+            costDisp.innerHTML = costText;
+            quitText.innerHTML = quitAdvice;
+            
+            if (showTargetCost) {
+                targetCostDisp.style.display = "block";
+                targetCostDisp.innerHTML = targetCostText;
+            } else {
+                targetCostDisp.style.display = "none";
+            }
+
+            // 自動スクロール（結果が見えるように）
+            resArea.scrollIntoView({behavior: "smooth", block: "start"});
+        }
+    </script>
+</body>
+</html>
